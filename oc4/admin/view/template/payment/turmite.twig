@@ -1,0 +1,113 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header">
+    <div class="container-fluid">
+      <div class="float-end">
+        <button type="submit" form="form-payment" data-bs-toggle="tooltip" title="{{ button_save }}" class="btn btn-primary"><i class="fa-solid fa-save"></i></button>
+        <a href="{{ back }}" data-bs-toggle="tooltip" title="{{ button_back }}" class="btn btn-light"><i class="fa-solid fa-reply"></i></a></div>
+      <h1>{{ heading_title }}</h1>
+      <ol class="breadcrumb">
+        {% for breadcrumb in breadcrumbs %}
+          <li class="breadcrumb-item"><a href="{{ breadcrumb.href }}">{{ breadcrumb.text }}</a></li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+  <div class="container-fluid">
+    <div class="card">
+      <div class="card-header"><i class="fa-solid fa-pencil"></i> {{ text_edit }}</div>
+      <div class="card-body">
+        <p>{{ text_ipn }}</p>
+        <form id="form-payment" action="{{ save }}" method="post" data-oc-toggle="ajax">
+          <div class="row mb-3 required">
+            <label for="input-url" class="col-sm-2 col-form-label">{{ entry_url }}</label>
+            <div class="col-sm-10">
+              <input type="text" name="payment_turmite_url" value="{{ url|e }}" placeholder="https://pay.example.com" id="input-url" class="form-control"/>
+              <div class="form-text">{{ help_url }}</div>
+              <div id="error-url" class="invalid-feedback"></div>
+            </div>
+          </div>
+          <div class="row mb-3 required">
+            <label for="input-api-key" class="col-sm-2 col-form-label">{{ entry_api_key }}</label>
+            <div class="col-sm-10">
+              <input type="password" name="payment_turmite_api_key" value="" id="input-api-key" class="form-control" autocomplete="new-password"/>
+              <div class="form-text">{% if has_api_key %}{{ text_secret_saved }} {% endif %}{{ help_api_key }}</div>
+              <div id="error-api-key" class="invalid-feedback"></div>
+            </div>
+          </div>
+          <div class="row mb-3 required">
+            <label for="input-ipn-secret" class="col-sm-2 col-form-label">{{ entry_ipn_secret }}</label>
+            <div class="col-sm-10">
+              <input type="password" name="payment_turmite_ipn_secret" value="" id="input-ipn-secret" class="form-control" autocomplete="new-password"/>
+              <div class="form-text">{% if has_ipn_secret %}{{ text_secret_saved }} {% endif %}{{ help_ipn_secret }}</div>
+              <div id="error-ipn-secret" class="invalid-feedback"></div>
+            </div>
+          </div>
+          {% for language in languages %}
+            <div class="row mb-3">
+              <label for="input-title-{{ language.language_id }}" class="col-sm-2 col-form-label">{{ entry_title }}</label>
+              <div class="col-sm-10">
+                <div class="input-group">
+                  <span class="input-group-text"><img src="{{ language.image }}" title="{{ language.name }}" alt="{{ language.name }}"/></span>
+                  <input type="text" name="payment_turmite_title_{{ language.language_id }}" value="{{ title[language.language_id] }}" id="input-title-{{ language.language_id }}" class="form-control"/>
+                </div>
+                <div class="form-text">{{ help_title }}</div>
+              </div>
+            </div>
+            <div class="row mb-3">
+              <label for="input-description-{{ language.language_id }}" class="col-sm-2 col-form-label">{{ entry_description }}</label>
+              <div class="col-sm-10">
+                <div class="input-group">
+                  <span class="input-group-text"><img src="{{ language.image }}" title="{{ language.name }}" alt="{{ language.name }}"/></span>
+                  <textarea name="payment_turmite_description_{{ language.language_id }}" rows="2" id="input-description-{{ language.language_id }}" class="form-control">{{ description[language.language_id] }}</textarea>
+                </div>
+                <div class="form-text">{{ help_description }}</div>
+              </div>
+            </div>
+          {% endfor %}
+          {% for row in statuses %}
+            <div class="row mb-3">
+              <label for="input-{{ row.name }}-status" class="col-sm-2 col-form-label">{{ row.label }}</label>
+              <div class="col-sm-10">
+                <select name="payment_turmite_{{ row.name }}_status_id" id="input-{{ row.name }}-status" class="form-select">
+                  {% for option in row.options %}
+                    <option value="{{ option.order_status_id }}"{% if option.order_status_id == row.value %} selected{% endif %}>{{ option.name }}</option>
+                  {% endfor %}
+                </select>
+                <div class="form-text">{{ row.help }}</div>
+                <div id="error-{{ row.name }}-status" class="invalid-feedback"></div>
+              </div>
+            </div>
+          {% endfor %}
+          <div class="row mb-3">
+            <label for="input-geo-zone" class="col-sm-2 col-form-label">{{ entry_geo_zone }}</label>
+            <div class="col-sm-10">
+              <select name="payment_turmite_geo_zone_id" id="input-geo-zone" class="form-select">
+                <option value="0">{{ text_all_zones }}</option>
+                {% for geo_zone in geo_zones %}
+                  <option value="{{ geo_zone.geo_zone_id }}"{% if geo_zone.geo_zone_id == geo_zone_id %} selected{% endif %}>{{ geo_zone.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="row mb-3">
+            <label for="input-status" class="col-sm-2 col-form-label">{{ entry_status }}</label>
+            <div class="col-sm-10">
+              <div class="form-check form-switch form-switch-lg">
+                <input type="hidden" name="payment_turmite_status" value="0"/>
+                <input type="checkbox" name="payment_turmite_status" value="1" id="input-status" class="form-check-input"{% if status %} checked{% endif %}/>
+              </div>
+            </div>
+          </div>
+          <div class="row mb-3">
+            <label for="input-sort-order" class="col-sm-2 col-form-label">{{ entry_sort_order }}</label>
+            <div class="col-sm-10">
+              <input type="text" name="payment_turmite_sort_order" value="{{ sort_order }}" id="input-sort-order" class="form-control"/>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{{ footer }}

@@ -1,0 +1,7 @@
+{
+  "name": "Turmite crypto payments",
+  "description": "Accept Bitcoin, Monero, USDT, USDC and other coins through your own Turmite server.",
+  "version": "1.0.0",
+  "author": "Turmite",
+  "link": "https://turmite.com/docs/opencart/"
+}

@@ -1,0 +1,31 @@
+{% for invoice in invoices %}
+  <p><a href="{{ invoice.url }}" target="_blank" rel="noopener noreferrer">{{ invoice.text }}</a></p>
+{% else %}
+  <p>{{ text_no_invoice }}</p>
+{% endfor %}
+{% if events %}
+  <div class="table-responsive">
+    <table class="table table-bordered">
+      <thead>
+        <tr>
+          <th>{{ column_date }}</th>
+          <th>{{ column_payment }}</th>
+          <th>{{ column_status }}</th>
+          <th>{{ column_received }}</th>
+          <th>{{ column_note }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for event in events %}
+          <tr>
+            <td>{{ event.date }}</td>
+            <td>{{ event.payment_id }}</td>
+            <td>{{ event.status }}</td>
+            <td>{{ event.received }}</td>
+            <td style="word-break: break-word;">{{ event.note }}{% if event.note and event.transaction %}<br/>{% endif %}{{ event.transaction }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
