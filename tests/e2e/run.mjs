@@ -181,33 +181,38 @@ async function admin() {
 }
 const adminUrl = (path) => `${shop}/admin/index.php?route=${path}&user_token=${token}`;
 
-const tests = {
-  async 'install'() {
-    await admin();
+/** Uploads the package in the admin and installs the payment method, if it is not installed. */
+async function install() {
+  await page.goto(adminUrl('marketplace/installer'));
+  const file = join(here, '../../dist', four ? 'turmite.ocmod.zip' : 'turmite-oc3.ocmod.zip');
+  const done = page.locator('#progress-bar.bg-success, #progress-bar.progress-bar-success, .alert-success').first();
+  if (!four || sql("select count(*) from oc_extension_install where code='turmite'") === '0') {
+    const chooser = page.waitForEvent('filechooser');
+    await page.click('#button-upload');
+    await (await chooser).setFiles(file);
+    await done.waitFor();
+  }
+  if (four) {
     await page.goto(adminUrl('marketplace/installer'));
-    const file = join(here, '../../dist', four ? 'turmite.ocmod.zip' : 'turmite-oc3.ocmod.zip');
-    const done = page.locator('#progress-bar.bg-success, #progress-bar.progress-bar-success, .alert-success').first();
-    if (sql("select count(*) from oc_setting where code='payment_turmite'") !== '0') return;
-    if (!four || sql("select count(*) from oc_extension_install where code='turmite'") === '0') {
-      const chooser = page.waitForEvent('filechooser');
-      await page.click('#button-upload');
-      await (await chooser).setFiles(file);
+    const row = page.locator('tr', { hasText: 'Turmite' });
+    await row.waitFor();
+    if (await row.locator('a.btn-success').count()) {
+      await row.locator('a.btn-success').click();
       await done.waitFor();
     }
-    if (four) {
-      await page.goto(adminUrl('marketplace/installer'));
-      const row = page.locator('tr', { hasText: 'Turmite' });
-      await row.waitFor();
-      if (await row.locator('a.btn-success').count()) {
-        await row.locator('a.btn-success').click();
-        await done.waitFor();
-      }
-      equal(sql("select status from oc_extension_install where code='turmite'"), 1, 'extension install');
-    }
-    await page.goto(`${adminUrl('marketplace/extension')}&type=payment`);
-    await page.locator(four ? '#extension a.btn-success[href*="code=turmite"]' : '#extension a.btn-success[href*="extension=turmite"]').click();
-    await until(() => sql("select count(*) from oc_extension where type='payment' and code='turmite'"), 1, 'payment method install');
+    equal(sql("select status from oc_extension_install where code='turmite'"), 1, 'extension install');
+  }
+  if (sql("select count(*) from oc_extension where type='payment' and code='turmite'") !== '0') return;
+  await page.goto(`${adminUrl('marketplace/extension')}&type=payment`);
+  await page.locator(four ? '#extension a.btn-success[href*="code=turmite"]' : '#extension a.btn-success[href*="extension=turmite"]').click();
+  await until(() => sql("select count(*) from oc_extension where type='payment' and code='turmite'"), 1, 'payment method install');
+}
 
+const tests = {
+  async 'install'() {
+    if (sql("select count(*) from oc_setting where code='payment_turmite'") !== '0') return;
+    await admin();
+    await install();
     await page.goto(adminUrl(`extension/${four ? 'turmite/' : ''}payment/turmite`));
     const save = async (what) => {
       await page.click('button[form=form-payment]');
@@ -304,6 +309,21 @@ const tests = {
     equal(state(o.id), PAID, 'status after an old update');
   },
 
+  async 'back to the shop without a payment'() {
+    // No other test buys this product, so the stock count is exact.
+    const stock = () => Number(sql('select quantity from oc_product where product_id=31'));
+    const before = stock();
+    const o = await order(31);
+    await page.getByRole('link', { name: /return to/i }).click();
+    await page.waitForURL(/checkout(\/|%2F)checkout/);
+    equal(state(o.id), EXPIRED, 'status');
+    equal(stock(), before, 'stock after the return');
+    await page.goto(`${shop}/index.php?route=checkout/cart`);
+    assert(!(await page.locator('#content').innerText()).includes('Your shopping cart is empty'), 'the cart has the products');
+    equal(await ipn(payment(o, 'finished')), 200, 'late payment');
+    equal(state(o.id), PAID, 'status after the late payment');
+  },
+
   async 'refused IPNs'() {
     const o = await order();
     const body = payment(o, 'finished');
@@ -371,6 +391,64 @@ const tests = {
       assert(!log.includes(env.TURMITE_API_KEY) && !log.includes(env.TURMITE_IPN_SECRET), 'the log has no secret');
     } finally {
       setConfig('payment_turmite_api_key', env.TURMITE_API_KEY);
+    }
+  },
+
+  async 'setting: update of the extension'() {
+    const o = await order();
+    const settings = sql("select `key`, value, store_id from oc_setting where code='payment_turmite'").split('\n');
+    await page.context().close();
+    await admin();
+    page.on('dialog', (dialog) => dialog.accept());
+    const gone = (query, what) => until(() => sql(query), 0, what);
+    if (four) {
+      await page.goto(`${adminUrl('marketplace/extension')}&type=payment`);
+      await page.locator('#extension a.btn-danger[href*="code=turmite"]').click();
+      await gone("select count(*) from oc_extension where code='turmite'", 'the payment method');
+      equal(config('payment_turmite_url'), '', 'settings after the uninstall');
+    }
+    await page.goto(adminUrl('marketplace/installer'));
+    const row = page.locator('tr', { hasText: /turmite/i }).first();
+    if (four) {
+      await row.locator('a.btn-warning').click();
+      await until(() => sql("select status from oc_extension_install where code='turmite'"), 0, 'the files');
+      await page.goto(adminUrl('marketplace/installer'));
+    }
+    await row.locator('.btn-danger').click();
+    await gone(`select count(*) from oc_extension_install where ${four ? "code='turmite'" : "filename like 'turmite%'"}`, 'the package');
+    equal(await ipn(payment(o, 'finished')).catch(() => 'no answer'), 'no answer', 'an IPN without the extension');
+    await install();
+    if (four) for (const [key, value] of settings.map((line) => line.split('\t'))) sql(`insert into oc_setting set store_id=0, code='payment_turmite', \`key\`='${key}', value='${value}', serialized=0`);
+    equal(config('payment_turmite_url'), env.TURMITE_URL, 'settings after the update');
+    equal(await ipn(payment(o, 'finished')), 200, 'IPN for an order from before the update');
+    equal(state(o.id), PAID, 'status');
+  },
+
+  async 'setting: maintenance mode'() {
+    const o = await order();
+    setConfig('config_maintenance', 1);
+    try {
+      // OpenCart 4 answers with its maintenance page, so Turmite sends the IPN again later.
+      if (four) equal((await fetch(`${shop}/index.php?route=${route('ipn')}`, { method: 'POST' })).status, 503, 'answer');
+      else equal(await ipn(payment(o, 'finished')), 200, 'answer');
+      equal(state(o.id), four ? WAITING : PAID, 'status');
+    } finally {
+      setConfig('config_maintenance', 0);
+    }
+  },
+
+  async 'setting: one status for waiting and on hold'() {
+    setConfig('payment_turmite_hold_status_id', WAITING);
+    try {
+      const o = await order();
+      equal(await ipn(payment(o, 'partially_paid')), 200, 'part');
+      equal(comments(o).length, 2, 'history');
+      await page.goto(`${shop}/index.php?route=${route('cancel')}`);
+      equal(state(o.id), WAITING, 'a partly paid order stays open when the customer comes back');
+      equal(await ipn(payment(o, 'finished')), 200, 'rest');
+      equal(state(o.id), PAID, 'status');
+    } finally {
+      setConfig('payment_turmite_hold_status_id', HOLD);
     }
   },
 

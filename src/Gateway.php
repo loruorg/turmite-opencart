@@ -132,6 +132,21 @@ final class Gateway
     }
 
     /**
+     * The customer came back from the invoice without a payment. An order that still waits gives its stock back. A
+     * payment that arrives later makes it paid.
+     */
+    public function cancel(int $orderId): void
+    {
+        $this->store->locked($orderId, function () use ($orderId): void {
+            $order = ($this->getOrder)($orderId);
+            $events = $this->store->getEvents($orderId);
+            if ($order && $this->state($order, $events) === Decision::STATE_WAITING && !$this->isPaid($order, $events)) {
+                ($this->addHistory)($orderId, $this->statusId('expired'), $this->language->get('text_history_cancelled'), false);
+            }
+        });
+    }
+
+    /**
      * What the customer sees after the payment.
      *
      * @return array{paid: bool, url: string} url is empty when the order has no invoice
@@ -190,11 +205,9 @@ final class Gateway
     {
         $seen = [];
         $paidByThis = false;
-        $lastAction = '';
         foreach ($events as $event) {
             $seen[$event['payment_id']] = max($seen[$event['payment_id']] ?? '', $event['payment_updated_at']);
             $paidByThis = $paidByThis || ($event['action'] === Decision::PAY && $event['payment_id'] === $payment->id);
-            $lastAction = $event['action'] === Decision::NONE ? $lastAction : $event['action'];
         }
 
         return Decision::make(
@@ -202,7 +215,7 @@ final class Gateway
             $this->total($order),
             $order['currency_code'],
             array_column($this->store->getInvoices((int) $order['order_id']), 'invoice_id'),
-            $this->state($order, $lastAction),
+            $this->state($order, $events),
             $this->isPaid($order, $events),
             $paidByThis,
             $seen
@@ -223,12 +236,14 @@ final class Gateway
 
     /**
      * @param array<string, mixed> $order
+     * @param array<int, array<string, string>> $events
      */
-    private function state(array $order, string $lastAction): string
+    private function state(array $order, array $events): string
     {
         $status = (int) $order['order_status_id'];
+        $actions = array_diff(array_column($events, 'action'), [Decision::NONE]);
         // The same OpenCart status can mean both "waiting" and "on hold", so look at the last change too.
-        if ($lastAction === Decision::HOLD && $status === $this->statusId('hold')) {
+        if (end($actions) === Decision::HOLD && $status === $this->statusId('hold')) {
             return Decision::STATE_HOLD;
         }
 

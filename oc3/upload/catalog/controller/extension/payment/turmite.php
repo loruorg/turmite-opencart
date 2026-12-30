@@ -43,7 +43,7 @@ class ControllerExtensionPaymentTurmite extends Controller
             $url = $order ? $this->gateway()->start($order, [
                 'ipn' => $this->link(self::ROUTE . '/ipn'),
                 'success' => $this->link(self::ROUTE . '/success'),
-                'cancel' => $this->link('checkout/checkout'),
+                'cancel' => $this->link(self::ROUTE . '/cancel'),
             ]) : null;
             if ($url !== null) {
                 // The placed order keeps its content. When the customer comes back to the checkout, OpenCart makes a new order.
@@ -105,6 +105,19 @@ class ControllerExtensionPaymentTurmite extends Controller
             $data[$part] = $this->load->controller('common/' . $part);
         }
         $this->response->setOutput($this->load->view('common/success', $data));
+    }
+
+    /**
+     * The customer comes back from the invoice without a payment. The cart still has the products.
+     */
+    public function cancel()
+    {
+        $this->load->language(self::ROUTE);
+        if (isset($this->session->data['turmite_order_id'])) {
+            $this->gateway()->cancel((int) $this->session->data['turmite_order_id']);
+            unset($this->session->data['turmite_order_id'], $this->session->data['turmite_clear_cart']);
+        }
+        $this->response->redirect($this->link('checkout/checkout'));
     }
 
     private function statusMessage(): string

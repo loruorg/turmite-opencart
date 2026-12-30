@@ -44,7 +44,7 @@ class Turmite extends \Opencart\System\Engine\Controller
             $url = $order ? $this->gateway()->start($order, [
                 'ipn' => $this->url->link(self::ROUTE . '.ipn', '', true),
                 'success' => $this->url->link(self::ROUTE . '.success', 'language=' . $this->config->get('config_language'), true),
-                'cancel' => $this->url->link('checkout/checkout', 'language=' . $this->config->get('config_language'), true),
+                'cancel' => $this->url->link(self::ROUTE . '.cancel', 'language=' . $this->config->get('config_language'), true),
             ]) : null;
             if ($url !== null) {
                 // The placed order keeps its content. When the customer comes back to the checkout, OpenCart makes a new order.
@@ -103,6 +103,19 @@ class Turmite extends \Opencart\System\Engine\Controller
             $data[$part] = $this->load->controller('common/' . $part);
         }
         $this->response->setOutput($this->load->view('common/success', $data));
+    }
+
+    /**
+     * The customer comes back from the invoice without a payment. The cart still has the products.
+     */
+    public function cancel(): void
+    {
+        $this->loadTexts();
+        if (isset($this->session->data['turmite_order_id'])) {
+            $this->gateway()->cancel((int) $this->session->data['turmite_order_id']);
+            unset($this->session->data['turmite_order_id'], $this->session->data['turmite_clear_cart']);
+        }
+        $this->response->redirect($this->url->link('checkout/checkout', 'language=' . $this->config->get('config_language'), true));
     }
 
     private function statusMessage(): string

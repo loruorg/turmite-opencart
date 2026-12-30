@@ -10,6 +10,7 @@ $_['text_history_waiting'] = 'Waiting for the crypto payment. Payment page: %s';
 $_['text_history_paid'] = 'Crypto payment %s received: %s.';
 $_['text_history_partial'] = 'Crypto payment %s is partially paid: %s of %s %s received.';
 $_['text_history_expired'] = 'Crypto payment %s expired.';
+$_['text_history_cancelled'] = 'The customer went back to the shop without a payment.';
 $_['text_history_refunded'] = 'Crypto payment %s is refunded.';
 $_['text_history_mismatch'] = 'Crypto payment %s does not agree with the order: %s. Examine the payment in the Turmite dashboard.';
 $_['button_pay'] = 'Pay with crypto';
