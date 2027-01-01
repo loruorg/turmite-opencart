@@ -18,7 +18,7 @@ The extension holds no keys and no funds. It sends requests only to your Turmite
 
 ## Install
 
-1. Download the package for your version from the [latest release](https://github.com/loruorg/turmite-opencart/releases). Do not rename it.
+1. Download the package for your version from the [OpenCart Marketplace](https://www.opencart.com/index.php?route=marketplace/extension/info&extension_id=53096) or the [latest release](https://github.com/loruorg/turmite-opencart/releases). Do not rename it.
 2. In the admin, open Extensions > Installer and upload the file. In OpenCart 4, also click the install button of "Turmite crypto payments" in the list.
 3. Open Extensions > Extensions, select Payments, and click the install button of "Turmite crypto payments".
 4. Click the edit button and fill in the settings.
